@@ -20,6 +20,11 @@ export interface GuideSection {
     content: string;
   };
   bullets?: string[];
+  links?: Array<{
+    label: string;
+    href: string;
+    description?: string;
+  }>;
 }
 
 export interface LocalizedGuide {
@@ -739,28 +744,54 @@ pd.Series([r["order_id"] for r in records], dtype="Int64")
             heading: '5. Inside Exported .xlsx XML & Runnable CI Precision Assertions',
             paragraphs: [
               'Unzipping SheetJS (xlsx 0.18.5) exports confirms that numeric JS values write <c r="A2"><v>1869745231982731300</v></c> for both rows directly into xl/worksheets/sheet1.xml before Excel ever opens the file, whereas string values write <c r="A2" t="str"><v>1869745231982731264</v></c> and <c r="A3" t="str"><v>1869745231982731265</v></c>. For raw .csv files, all 19 digits remain intact in the UTF-8 bytes; per Microsoft Support documentation, scientific notation (E+18) is initially a display format and newer Excel builds allow disabling automatic large-number conversion, but saving a converted CSV under default settings permanently zeroes digits past 15 significant figures.',
-              'Do not rely solely on uniqueness checks in CI. Add a ground-truth exact string assertion (and unzip .xlsx outputs to assert t="str" or t="s" cell types).',
+              'Do not rely solely on uniqueness checks in CI. Keep two separate assertions: one to reproduce why native JSON.parse() silently fails, and a production CI correctness guard that asserts your safe parser preserves every raw ID verbatim (plus unzipping .xlsx outputs to assert t="str" or t="s" cell types).',
             ],
             code: {
-              label: 'Zero-Dependency Runnable node --test CI Precision Assertion',
+              label: 'Zero-Dependency Runnable node --test: Bug Reproduction + Production CI Correctness Guard',
               content: `import test from 'node:test';
 import assert from 'node:assert/strict';
 
-test('catches 100%-corrupted offset-by-1 2^22 IDs where uniqueness passes', () => {
-  const base = 1869745231982731264n, step = 1n << 22n;
-  const expected = Array.from({ length: 1000 }, (_, i) => (base + BigInt(i) * step + 1n).toString());
-  const raw = '[' + expected.join(',') + ']';
+const base = 1869745231982731264n, step = 1n << 22n;
+const expected = Array.from({ length: 1000 }, (_, i) => (base + BigInt(i) * step + 1n).toString());
+const raw = '[' + expected.join(',') + ']';
 
+// 1. Bug reproduction: proves uniqueness checks pass while 0% of IDs are exact
+test('reproduces 100%-corrupted offset-by-1 IDs where uniqueness still passes', () => {
   const nativeParsed = JSON.parse(raw);
-  assert.equal(new Set(nativeParsed).size, 1000); // Uniqueness passes!
-  assert.equal(nativeParsed.filter((v, i) => BigInt(v).toString() === expected[i]).length, 0); // 0% exact!
+  assert.equal(new Set(nativeParsed).size, 1000);
+  assert.equal(nativeParsed.filter((v, i) => BigInt(v).toString() === expected[i]).length, 0);
+});
+
+// 2. Production CI correctness guard: fails immediately if any ID loses precision
+test('production CI guard: safe parser preserves every 19-digit ID verbatim', () => {
+  const safeParsed = JSON.parse(raw, (_k, v, ctx) =>
+    typeof v === 'number' && ctx?.source && ctx.source.length >= 16 ? ctx.source : v
+  );
+  assert.deepEqual(safeParsed, expected);
 });`,
             },
           },
           {
             heading: '6. Reproducible Kit, Scope & Limitations',
             paragraphs: [
-              'All scripts, 7-run raw timing logs, SheetJS fixtures, charts, and standalone CI tests are published publicly at https://github.com/snapkitlab/snapkitlab/tree/main/experiments/01-19-digit-id-precision so you can reproduce every table locally.',
+              'All scripts, 7-run raw timing logs, SheetJS fixtures, charts, and the standalone CI suite are open source on GitHub so you can reproduce every table locally:',
+            ],
+            links: [
+              {
+                label: 'Complete Experiment Code & Raw Benchmark Logs',
+                href: 'https://github.com/snapkitlab/snapkitlab/tree/main/experiments/01-19-digit-id-precision',
+                description: 'All 4 runnable Node.js / Python scripts, README, and methodology notes',
+              },
+              {
+                label: 'Runnable CI Precision Test Suite (04_ci_precision_assertions.test.mjs)',
+                href: 'https://github.com/snapkitlab/snapkitlab/blob/main/experiments/01-19-digit-id-precision/04_ci_precision_assertions.test.mjs',
+                description: 'Zero-dependency node --test suite with both bug reproduction and safe-parser assertions',
+              },
+              {
+                label: 'SheetJS .xlsx / .csv Fixtures & Reproduction Charts',
+                href: 'https://github.com/snapkitlab/snapkitlab/tree/main/experiments/01-19-digit-id-precision/fixtures',
+                description: 'Generated orders_numeric.xlsx, orders_string.xlsx, and orders_raw.csv sample files',
+              },
             ],
             bullets: [
               'Synthetic stress distributions were constructed to isolate IEEE-754 rounding behavior; real production error rates depend on ID generation schemes and distribution.',
@@ -856,28 +887,54 @@ pd.Series([r["order_id"] for r in records], dtype="Int64")
             heading: '五、拆包 .xlsx 底层 XML 与可执行 CI 精度断言',
             paragraphs: [
               '解压 SheetJS（xlsx 0.18.5）导出的 .xlsx 查看 xl/worksheets/sheet1.xml：若以 JS 数字写入，落盘文件里两行就已经写成相同的 <v>1869745231982731300</v>；而以字符串写入则会生成 <c r="A2" t="str"><v>1869745231982731264</v></c> 与 <c r="A3" t="str"><v>1869745231982731265</v></c>，完整保真。对于原始 CSV 文件，UTF-8 字节里的 19 位数字本身无损；根据微软官方文档，E+18 科学计数法最初只是显示格式且部分新版 Excel 允许关闭自动转换，但默认打开并覆盖保存后超过 15 位的低位将被永久置零。',
-              '建议在团队 CI 中直接加入零依赖 node --test 逐位一致性断言（不要只做唯一值校验），并对导出的 .xlsx 拆包断言 ID 列单元格为文本类型。',
+              '建议在团队 CI 中同时区分两类断言：第一类用于复现原生 JSON.parse() 为何会绕过唯一性校验；第二类作为生产 CI 正确性门禁，直接断言安全解析器必须逐位无损保留每一条 19 位 ID（并对导出的 .xlsx 拆包断言 ID 列为文本单元格）。',
             ],
             code: {
-              label: '零依赖可执行 node --test CI 精度断言（直接捕获“0 重复却全错”）',
+              label: '零依赖可执行 node --test：错误复现实验 + 生产 CI 正确性门禁断言',
               content: `import test from 'node:test';
 import assert from 'node:assert/strict';
 
-test('捕获唯一值 100% 通过但数值 0% 正确的 19 位 ID 静默损坏', () => {
-  const base = 1869745231982731264n, step = 1n << 22n;
-  const expected = Array.from({ length: 1000 }, (_, i) => (base + BigInt(i) * step + 1n).toString());
-  const raw = '[' + expected.join(',') + ']';
+const base = 1869745231982731264n, step = 1n << 22n;
+const expected = Array.from({ length: 1000 }, (_, i) => (base + BigInt(i) * step + 1n).toString());
+const raw = '[' + expected.join(',') + ']';
 
+// 1. 错误复现实验：证明原生 JSON.parse 在唯一性校验全绿时，准确率实为 0%
+test('复现唯一性 100% 通过但数值 0% 正确的 19 位 ID 静默损坏', () => {
   const nativeParsed = JSON.parse(raw);
-  assert.equal(new Set(nativeParsed).size, 1000); // 唯一性校验全绿！
-  assert.equal(nativeParsed.filter((v, i) => BigInt(v).toString() === expected[i]).length, 0); // 准确率 0%！
+  assert.equal(new Set(nativeParsed).size, 1000);
+  assert.equal(nativeParsed.filter((v, i) => BigInt(v).toString() === expected[i]).length, 0);
+});
+
+// 2. 生产 CI 正确性门禁：任何一位精度丢失都会立即阻断构建
+test('生产 CI 正确性断言：安全解析器必须逐位无损保留全部 19 位 ID', () => {
+  const safeParsed = JSON.parse(raw, (_k, v, ctx) =>
+    typeof v === 'number' && ctx?.source && ctx.source.length >= 16 ? ctx.source : v
+  );
+  assert.deepEqual(safeParsed, expected);
 });`,
             },
           },
           {
             heading: '六、公开可复现实验仓库与实验边界说明',
             paragraphs: [
-              '全部复现脚本、7 轮原始压测数据、SheetJS 样本文件、高清图表及独立 CI 套件已开源在 https://github.com/snapkitlab/snapkitlab/tree/main/experiments/01-19-digit-id-precision，欢迎在本地独立复验。',
+              '全部复现脚本、7 轮原始压测数据、SheetJS 样本文件与独立 CI 套件均已开源在 GitHub，点击下方入口即可直接查看与复验：',
+            ],
+            links: [
+              {
+                label: '完整实验代码与原始数据目录',
+                href: 'https://github.com/snapkitlab/snapkitlab/tree/main/experiments/01-19-digit-id-precision',
+                description: '包含 4 套可执行 Node.js / Python 脚本、完整 README 与复现步骤',
+              },
+              {
+                label: '可直接使用的 CI 精度测试脚本（04_ci_precision_assertions.test.mjs）',
+                href: 'https://github.com/snapkitlab/snapkitlab/blob/main/experiments/01-19-digit-id-precision/04_ci_precision_assertions.test.mjs',
+                description: '零依赖 node --test 套件，同时覆盖错误复现与安全解析逐位一致性断言',
+              },
+              {
+                label: 'SheetJS .xlsx / .csv 测试样本下载入口',
+                href: 'https://github.com/snapkitlab/snapkitlab/tree/main/experiments/01-19-digit-id-precision/fixtures',
+                description: '含 orders_numeric.xlsx、orders_string.xlsx 与 orders_raw.csv 原始文件',
+              },
             ],
             bullets: [
               '10 万条测试数据为按特定分布构造的合成样本，用于暴露 IEEE-754 精度边界，不能直接等同于所有生产系统的真实出错比例。',

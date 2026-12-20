@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BookOpen, Clock, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Clock, ExternalLink, ShieldCheck, Sparkles } from 'lucide-react';
 import { PAGE_MAP, buildPath } from '../config/routes';
 import { GUIDES, GUIDE_MAP, type GuidePageId } from '../content/guides';
 import type { Language, PageId } from '../types';
@@ -180,6 +180,30 @@ export function GuidesPage({ pageId, language, onNavigate }: GuidesPageProps) {
               {section.paragraphs.map((p) => (
                 <p key={p}>{p}</p>
               ))}
+              {section.links && section.links.length > 0 && (
+                <ul className="space-y-2">
+                  {section.links.map((item) => (
+                    <li key={item.href}>
+                      <a
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group flex flex-col gap-0.5 rounded-xl border border-[var(--border-subtle)] bg-slate-50/70 px-3.5 py-2.5 transition-colors hover:border-indigo-500/40 hover:bg-indigo-500/[0.04] dark:bg-white/[0.03] dark:hover:bg-indigo-500/[0.08]"
+                      >
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-indigo-600 group-hover:text-indigo-500 dark:text-indigo-400 dark:group-hover:text-indigo-300">
+                          <span>{item.label}</span>
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                        </span>
+                        {item.description && (
+                          <span className="text-xs text-slate-600 dark:text-slate-400">
+                            {item.description}
+                          </span>
+                        )}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {section.bullets && (
                 <ul className="list-disc space-y-2 pl-5 text-sm">
                   {section.bullets.map((b) => (

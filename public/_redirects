@@ -79,6 +79,8 @@
 /zh/guide /zh/guides 301
 /guides/openai-batch-jsonl-excel /guides/openai-batch-jsonl-to-excel 301
 /zh/guides/openai-batch-jsonl-excel /zh/guides/openai-batch-jsonl-to-excel 301
+/guides/prevent-19-digit-order-id-snowflake-precision-loss /guides/prevent-excel-json-19-digit-id-precision-loss 301
+/zh/guides/prevent-19-digit-order-id-snowflake-precision-loss /zh/guides/prevent-excel-json-19-digit-id-precision-loss 301
 /privacy-policy /privacy 301
 /zh/privacy-policy /zh/privacy 301
 /terms-of-service /terms 301

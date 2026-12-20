@@ -47,3 +47,7 @@ node --test experiments/01-19-digit-id-precision/04_ci_precision_assertions.test
 - Timings depend on CPU, OS, Node/V8 version, and JSON payload shape.
 - Both safe parsers explicitly target **plain decimal** large integers and >15-significant-digit decimals; scientific notation literals (e.g., `1.869745231982731265e18`) are intentionally out of scope.
 - Desktop Microsoft Excel / WPS interactive GUI save behavior was not automated in this repo; spreadsheet findings here verify SheetJS-generated OOXML (`xl/worksheets/sheet1.xml`) and raw CSV bytes, while desktop Excel default auto-conversion behavior references Microsoft Support documentation.
+
+## Related Resources
+- [Preventing 19-digit ID precision loss in JSON, pandas, and Excel (Full Bilingual Study)](https://snapkitlab.com/guides/prevent-excel-json-19-digit-id-precision-loss)
+- [Browser-based JSON to Excel converter with 19-digit string protection](https://snapkitlab.com/json-to-excel)
